@@ -376,14 +376,15 @@ def download_dataset(request, file_name=None):
     Serve one dataset file and record the download.
 
     ``file_name`` is the trailing component of the public URL
-    (``/file/<name>.<ext>``); it is lowercased and matched against
-    ``_DOWNLOAD_FILENAME_RE`` (``^[a-z0-9-]+\\.[a-z]{3,4}$``) before any
-    DB lookup, so a stray dot, an upper-case letter, or a missing
-    extension returns 404 instead of crashing with a ``ValueError``. The
-    base name resolves to ``Dataset.slug``; the extension (folded through
-    ``_DOWNLOAD_EXT_ALIASES`` so the legacy ``.xls`` still hits the now-
-    ``XLSX`` row) selects the matching ``DataFile``. If either lookup
-    fails the view returns a 404.
+    (``/file/<name>.<ext>``); it is lowercased (so an upper-case URL
+    such as ``/file/Cheddar-Cheese.CSV`` is normalised rather than
+    rejected) and then matched against ``_DOWNLOAD_FILENAME_RE``
+    (``^[a-z0-9-]+\\.[a-z]{3,4}$``) before any DB lookup, so a stray dot
+    or a missing extension returns 404 instead of crashing with a
+    ``ValueError``. The base name resolves to ``Dataset.slug``; the
+    extension (folded through ``_DOWNLOAD_EXT_ALIASES`` so the legacy
+    ``.xls`` still hits the now-``XLSX`` row) selects the matching
+    ``DataFile``. If either lookup fails the view returns a 404.
 
     On success the view writes one ``Hit`` row pointing at the
     ``DataFile`` (the download counter and sparkline are built from that

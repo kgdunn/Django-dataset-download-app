@@ -1,5 +1,21 @@
 # Releases
 
+## v1.17.1
+
+Docstring fixes in two user-facing surfaces where the prose had drifted
+from the code. No runtime behaviour change.
+
+- **`datasetapp/views.py`** - `download_dataset` docstring claimed an
+  "upper-case letter" in the URL would return 404. It does not: `file_name`
+  is lowercased on entry (`file_name = (file_name or "").lower()`) before
+  the `_DOWNLOAD_FILENAME_RE` check runs, so `/file/Cheddar-Cheese.CSV`
+  is normalised rather than rejected. Docstring now says so.
+- **`datasetapp/models.py`** - `DataFile` docstring stated that the
+  extension "must be one of the entries in `file_type_choice`", but the
+  `FileExtensionValidator` on `link_to_file` also accepts the legacy
+  `xls` extension (pre-issue #113) and `clean()` folds it onto the
+  `XLSX` file type. Docstring now enumerates the real accepted set.
+
 ## v1.17.0
 
 CORS on `/file/*`, so a browser page on another origin can `fetch()` a dataset

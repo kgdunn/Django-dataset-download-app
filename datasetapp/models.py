@@ -107,7 +107,12 @@ class DataFile(models.Model):
     Note: file data file must obey the following rules:
 
         1. The file_name must be the same as the ``Dataset`` slug field
-        2. The extension must be one of the entries in ``file_type_choice``
+        2. The extension must be one of ``csv``, ``xlsx``, ``xml`` or
+           ``mat`` (i.e. the lowercase of a ``file_type_choice`` entry),
+           or ``xls`` as a legacy alias for ``xlsx`` that pre-dates
+           issue #113 — enforced by the ``FileExtensionValidator`` on
+           ``link_to_file`` and cross-checked against the declared
+           ``file_type`` in ``clean()``.
 
     """
 

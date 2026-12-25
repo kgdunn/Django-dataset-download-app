@@ -1,11 +1,6 @@
 """
 :copyright: Copyright 2010, by Kevin Dunn
 :license: BSD, see LICENSE file for details.
-
-Future enhancements
--------------------
-Return better 404's
-
 """
 
 import csv
@@ -291,9 +286,13 @@ def about_dataset(request, dataset_name=None):
     to the homepage rather than 404 (legacy behaviour kept for any stale
     inbound link). For a valid slug, the view collects the dataset's
     ``DataFile`` rows, computes prev/next slugs from the homepage's
-    slug-sorted ordering, builds an in-page CSV preview (skipped when the
-    dataset is hidden), constructs the Python-quickstart download URL,
-    counts ``Hit`` rows for the first ``DataFile`` (``num_hits``) and
+    slug-sorted ordering, builds an in-page CSV preview (the
+    ``ds.is_hidden`` guard is defence-in-depth; the default
+    ``DatasetManager`` already excludes hidden datasets from
+    ``Dataset.objects``, so in practice the preview is always computed on
+    this path), constructs the Python-quickstart download URL, counts
+    ``Hit`` rows for one of the dataset's ``DataFile`` rows (whichever
+    the database returns first on an unordered filter; ``num_hits``) and
     reads the earliest recorded download timestamp across every
     ``DataFile`` of this dataset (``first_hit_at``), builds a canonical
     absolute URL to this page for the Share button (``share_url``), and

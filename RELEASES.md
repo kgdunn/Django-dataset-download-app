@@ -1,5 +1,25 @@
 # Releases
 
+## v1.17.1
+
+Docstring-only fixes in `datasetapp/`:
+
+- **`datasetapp/views.py`** - drop the stale "Future enhancements / Return
+  better 404's" block from the module docstring; the module already has
+  explicit 404 handling.
+- **`datasetapp/views.py`** - `about_dataset`: the detail-page docstring
+  now describes the `Hit`-count source accurately (an unordered
+  `DataFile.objects.filter` picks whichever row the database returns
+  first), and the CSV preview note clarifies that `ds.is_hidden` is
+  defence-in-depth since the default `DatasetManager` already filters
+  hidden datasets out of `Dataset.objects`.
+- **`datasetapp/templatetags/extra_tags.py`** - `summarise` and
+  `slice_string`: reword the `value is None` / `args is None` notes to
+  reflect what the code actually does (any falsy value returns `""`; the
+  `args is None` branch is only reachable from direct Python calls).
+
+No behavioural changes.
+
 ## v1.17.0
 
 CORS on `/file/*`, so a browser page on another origin can `fetch()` a dataset

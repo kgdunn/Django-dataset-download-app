@@ -178,7 +178,7 @@ today; if it ever becomes a problem, an edge **Cache Rule** on
 `URI Path starts_with /file/` (Edge TTL 1 day) would absorb most of
 the traffic. The cost is that cache hits don't reach Django, so the
 per-dataset `Hit` counter that powers the homepage `Downloads` column
-and the detail-page sparkline (`_annotate_with_downloads` and
+and the detail-page sparkline (`_with_downloads_and_tags` and
 `_download_series` in `datasetapp/views.py`) would under-count by the
 edge hit rate. Keep that in mind before adding the cache rule.
 

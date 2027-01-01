@@ -200,7 +200,7 @@ don't restore it.
   - Add a runtime dep: `uv add <pkg>`; dev dep: `uv add --dev <pkg>`
   - Refresh the lockfile after manual edits: `uv lock`
   - Audit installed deps for known CVEs: `uv run pip-audit` (added to dev group in v1.5.0; CI runs it non-blocking).
-  - Django is pinned `>=5.2,<5.3` (bumped from 4.2 LTS in v1.2.0). 5.2 is the current LTS series; the project intentionally tracks LTS releases only.
+  - Django is pinned `>=5.2.20,<5.3` (bumped from 4.2 LTS in v1.2.0). 5.2 is the current LTS series; the project intentionally tracks LTS releases only.
   - Runtime deps include `bleach` (v1.5.0+) for HTML sanitisation in the `sanitise_markup` template filter.
 - **Tests** run with `uv run pytest` (or `make test`). `pytest-django` is wired through `[tool.pytest.ini_options]` in `pyproject.toml`. Smoke suite lives in `datasetapp/tests/test_views.py`.
 - **GitHub Actions** runs `pre-commit run --all-files` and `pytest` on every PR and on push to `master` (`.github/workflows/ci.yml`). The pytest step boots a `postgres:16-alpine` service container, sets `DJANGO_SETTINGS_MODULE=openmv.settings.ci`, and injects `SECRET_KEY` + `POSTGRES_*` + `SQL_*` env vars directly via the workflow `env:` block — no `.env` file is created. Tests therefore run against the same database engine as production, catching Postgres-only behaviour that SQLite would silently paper over.

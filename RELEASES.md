@@ -1,5 +1,20 @@
 # Releases
 
+## v1.17.1
+
+Security updates. The locked packages had 132 known vulnerabilities in 10
+packages, 30 of them in Django 5.2.13. One is left, without a fix and in a
+function this site does not call (`bleach.linkify`).
+
+- **`uv.lock`** - every package updated, among them Django 5.2.20, bleach
+  6.4.0 and sqlparse 0.6.1. gunicorn stays on its major version (25).
+- **`pyproject.toml`** - the minimum versions of Django and bleach follow.
+- **`.github/dependabot.yml`** - Dependabot now watches the Python packages
+  too (`uv` ecosystem, one grouped PR a week). Until now it watched only the
+  GitHub actions and the Docker images.
+- **`Dockerfile`**, **`.github/workflows/ci.yml`** - the current
+  `python:3.14-slim` image and `setup-uv` v10.4.2.
+
 ## v1.17.0
 
 CORS on `/file/*`, so a browser page on another origin can `fetch()` a dataset

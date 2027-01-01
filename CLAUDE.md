@@ -79,10 +79,10 @@ Cloudflare (proxied, orange cloud) ──HTTPS──> Caddy on Hetzner host (TLS
   - `public/` — host the small files Apache used to alias (`robots.txt`, `favicon.ico`, `blender-efficiency.xlsx`).
 - **`.env`** is loaded into the container's process environment via `env_file: .env` in `docker-compose.prod.yml`, and the same file is also bind-mounted at `/app/.env:ro`. Since #22 landed (PR #60), `openmv/settings/base.py` reads `os.environ` first, so the bind-mount is no longer required — `env_file:` already exposes every key as an env var. The bind-mount is kept as a redundant fallback for the `dotenv_values()` codepath; an equally valid setup is to drop it and rely solely on `env_file:` (or move the keys into `web.environment` directly). Never commit `.env`.
 - **`DJANGO_SETTINGS_MODULE=openmv.settings.prod`** is set on the `web` service in `docker-compose.prod.yml`; this is what selects the prod-only DB / hosts / proxy headers. Don't rely on the `manage.py` default for production.
-- **Caddy config**: `/etc/caddy/Caddyfile` on the host. Reload with `sudo systemctl reload caddy` (validate first with `sudo caddy validate --config /etc/caddy/Caddyfile`).
+- **Caddy config**: `/etc/caddy/Caddyfile` on the host. Apply a change with `sudo systemctl restart caddy`; a reload fails, as the admin API is off (validate first as the caddy user: `sudo -u caddy caddy validate --config /etc/caddy/Caddyfile`; as root it makes log files that Caddy cannot write).
 - **TLS**:
   - `openmv.net` and `www.openmv.net` use a **Cloudflare Origin Certificate** (15-year, signed by Cloudflare's internal CA) at `/etc/caddy/origin-certs/openmv.net/`. Cloudflare's edge serves a public-trusted cert to visitors and re-encrypts to origin in `Full (strict)` mode.
-  - `test.openmv.net` uses Caddy-managed Let's Encrypt. It must stay **DNS-only** (grey cloud) in Cloudflare so the HTTP/TLS challenge can reach origin directly.
+  - `test.openmv.net` uses a Let's Encrypt certificate that Caddy manages. It needs a site block of its own with `tls force_automate` (Caddy 2.10 or newer). Without that line Caddy serves the Cloudflare certificate, as that covers `*.openmv.net`, and browsers and Python reject it (openmv issue #89). It must stay **DNS-only** (grey cloud) in Cloudflare so the HTTP/TLS challenge can reach origin directly.
 - **Auto-deploy**: every push to `master` fires `.github/workflows/deploy.yml`, which SSHes into Hetzner and triggers `bin/deploy-impl.sh`. The deploy script runs `docker compose -f docker-compose.prod.yml up -d --build` (which in turn runs `migrate --noinput` + `collectstatic --noinput` on container start, then boots gunicorn) and sanity-curls `127.0.0.1:8001`.
 - **Manual deploy** (rollback, hotfix, debugging): from `/home/deploy/openmv/repo/`, run `git pull && docker compose -f docker-compose.prod.yml up -d --build` directly.
 - **Public IPs**: IPv4 `178.104.167.195`, IPv6 `2a01:4f8:1c19:2380::1`. Behind Cloudflare's anycast for the apex; visible directly only for `test.openmv.net`.
@@ -199,7 +199,7 @@ don't restore it.
   - Install everything: `uv sync --dev`
   - Add a runtime dep: `uv add <pkg>`; dev dep: `uv add --dev <pkg>`
   - Refresh the lockfile after manual edits: `uv lock`
-  - Audit installed deps for known CVEs: `uv run pip-audit` (added to dev group in v1.5.0; CI runs it non-blocking).
+  - Audit installed deps for known CVEs: `uv run pip-audit` (added to dev group in v1.5.0). CI fails on one that a newer version fixes, and lists those without a fix (v1.17.4).
   - Django is pinned `>=5.2.20,<5.3` (bumped from 4.2 LTS in v1.2.0). 5.2 is the current LTS series; the project intentionally tracks LTS releases only.
   - Runtime deps include `bleach` (v1.5.0+) for HTML sanitisation in the `sanitise_markup` template filter.
 - **Tests** run with `uv run pytest` (or `make test`). `pytest-django` is wired through `[tool.pytest.ini_options]` in `pyproject.toml`. Smoke suite lives in `datasetapp/tests/test_views.py`.

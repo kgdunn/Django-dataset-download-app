@@ -111,7 +111,7 @@ rate_limit @admin {
 }
 ```
 
-After editing: `sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy`.
+After editing: `sudo -u caddy caddy validate --config /etc/caddy/Caddyfile && sudo systemctl restart caddy`.
 
 ### Cloudflare: WAF rule on `/admin/*`
 

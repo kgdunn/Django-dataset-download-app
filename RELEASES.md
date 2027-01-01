@@ -1,5 +1,19 @@
 # Releases
 
+## v1.17.4
+
+CI stops on a known vulnerability that has a fix.
+
+- **`.github/workflows/ci.yml`** - the `pip-audit` step fails when a newer
+  version of a package fixes a known vulnerability, and lists the ones without
+  a fix. It never failed before, and the locked packages had reached 132.
+- **`datasetapp/migrations/0004_link_to_file_extensions.py`** - records the
+  allowed file extensions of `DataFile.link_to_file`, which were in the model
+  without a migration. It changes nothing in the database.
+- **`CLAUDE.md`**, **`docs/SECURITY.md`** - how to apply a change to Caddy
+  (restart, not reload), and what `test.openmv.net` needs for its own
+  certificate (issue #89).
+
 ## v1.17.3
 
 A faster homepage and search, and a "not found" page for an unknown tag.
@@ -7,7 +21,8 @@ A faster homepage and search, and a "not found" page for an unknown tag.
 - **`datasetapp/views.py`** - the homepage, the search and the tag pages count
   the downloads in a subquery. They joined every `Hit` row to the datasets, and
   sorted them, only to count them. The tags come in one query now instead of
-  two for each dataset. The pages show the same as before.
+  two for each dataset. The pages show the same as before, except that a tag
+  page now lists its datasets alphabetically, as the homepage does.
 - **`/tag/<slug>`** with a tag that does not exist gives a 404. It gave a 500.
 
 ## v1.17.2

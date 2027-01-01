@@ -104,10 +104,11 @@ class DataFile(models.Model):
     (``dataset.datafile_set.all()``); there is no ``dataset_set`` on
     ``DataFile``.
 
-    Note: file data file must obey the following rules:
-
-        1. The file_name must be the same as the ``Dataset`` slug field
-        2. The extension must be one of the entries in ``file_type_choice``
+    Note: the file's extension must be ``csv``, ``xlsx``, ``xml`` or ``mat``
+          (or ``xls``, from before issue #113) and match ``file_type``: see
+          ``clean()``. The file's own name is free; by convention it is the
+          slug of the ``Dataset``. ``download_dataset`` finds a file by slug
+          and ``file_type``, and never by that name.
 
     """
 
@@ -168,6 +169,9 @@ class Hit(models.Model):
     One row per dataset download. Stores only the file reference and the
     timestamp — no IP, User-Agent, or referrer — so the table can be retained
     indefinitely without holding visitor PII (see #17).
+
+    ``date_and_time`` is the time of the last ``save()`` (``auto_now``). It is
+    the time of the download because a row is never saved again.
     """
 
     date_and_time = models.DateTimeField(auto_now=True)

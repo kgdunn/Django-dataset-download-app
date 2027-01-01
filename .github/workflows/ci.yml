@@ -58,8 +58,11 @@ jobs:
           SQL_PORT: "5432"
 
       - name: Audit dependencies (pip-audit)
-        # Non-blocking for now: surfaces known CVEs in the resolved tree
-        # without failing the build. Tighten to `--strict` once the
-        # baseline is clean.
-        continue-on-error: true
-        run: uv run pip-audit --progress-spinner=off
+        # Fails when a package has a known vulnerability and a newer version
+        # fixes it: `uv lock --upgrade-package <name>`. One without a fix is
+        # only listed. Without `audit.json` (pip-audit could not run), jq fails.
+        run: |
+          uv run pip-audit --progress-spinner=off --format json --output audit.json || true
+          jq -r '.dependencies[] | . as $p | .vulns[]? | [$p.name, $p.version, .id,
+            (if .fix_versions == [] then "no fix yet" else "fixed in " + (.fix_versions | join(", ")) end)] | @tsv' audit.json
+          jq -e 'all(.dependencies[].vulns[]?; .fix_versions == [])' audit.json

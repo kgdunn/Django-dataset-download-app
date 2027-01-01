@@ -243,10 +243,12 @@ _SPARKLINE_WEEKS = 7 * 52  # roughly seven years; issue #104
 def _download_series(dataset, weeks=_SPARKLINE_WEEKS):
     """List of ``[yyyy-mm-dd, total_for_week]`` pairs for the last ``weeks`` weeks.
 
-    Each bucket is the total download count for that ISO week (anchored on
-    Monday); the series is zero-filled for weeks with no downloads. Weekly
-    aggregation makes a multi-year window legible — a daily series over seven
-    years is a single noisy band at the resolution of a sparkline.
+    Each bucket is the total download count for a Monday-anchored weekly
+    bucket (per Django's ``TruncWeek`` in the current timezone, not ISO
+    week numbering); the series is zero-filled for weeks with no downloads.
+    Weekly aggregation makes a multi-year window legible — a daily series
+    over seven years is a single noisy band at the resolution of a
+    sparkline.
     """
     cache_key = f"download_series:{dataset.pk}:weekly_total:{weeks}"
     cached = cache.get(cache_key)
@@ -292,7 +294,9 @@ def about_dataset(request, dataset_name=None):
     inbound link). For a valid slug, the view collects the dataset's
     ``DataFile`` rows, computes prev/next slugs from the homepage's
     slug-sorted ordering, builds an in-page CSV preview (skipped when the
-    dataset is hidden), constructs the Python-quickstart download URL,
+    dataset is hidden), constructs the Python-quickstart download URL
+    (only when a CSV ``DataFile`` exists and the dataset is not hidden;
+    ``None`` otherwise, same caveat as the CSV preview),
     counts ``Hit`` rows for the first ``DataFile`` (``num_hits``) and
     reads the earliest recorded download timestamp across every
     ``DataFile`` of this dataset (``first_hit_at``), builds a canonical

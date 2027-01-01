@@ -1,5 +1,25 @@
 # Releases
 
+## v1.17.1
+
+Docstring-only fixes: three docstrings drifted from the code they document.
+
+- **`datasetapp/views.py`** - `about_dataset` docstring now notes that the
+  Python-quickstart URL is gated on a CSV `DataFile` existing *and* the
+  dataset not being hidden (same caveat as the CSV preview); it is `None`
+  otherwise.
+- **`datasetapp/views.py`** - `_download_series` docstring no longer calls
+  the buckets "ISO week". Django's `TruncWeek` truncates to the week's
+  Monday in the current timezone, which is not ISO week numbering; the
+  wording now reads "Monday-anchored weekly bucket (per Django's
+  `TruncWeek` in the current timezone, not ISO week numbering)".
+- **`datasetapp/templatetags/extra_tags.py`** - `slice_string` docstring
+  now documents both modes: when `args` contains a colon the filter
+  returns a slice `value[start:end]`, and when it has no colon it returns
+  a single character at `value[int(args)]`.
+
+No behaviour change.
+
 ## v1.17.0
 
 CORS on `/file/*`, so a browser page on another origin can `fetch()` a dataset

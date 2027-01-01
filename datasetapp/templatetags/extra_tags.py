@@ -138,9 +138,14 @@ def summarise(value, words=40):
 @stringfilter
 def slice_string(value, args):
     """
-    Slices a string: returns characters in string, starting with ``start``
-    and ending *one character* before ``end`` (i.e. Python slice semantics,
-    ``value[start:end]``).
+    Slices or indexes a string. Two modes, selected by the shape of
+    ``args``:
+
+    * When ``args`` contains a colon it is parsed as a slice and the
+      function returns ``value[start:end]`` (Python slice semantics:
+      characters from ``start`` up to but not including ``end``).
+    * When ``args`` has no colon it is parsed as a single integer index
+      and the function returns ``value[int(args)]`` (one character).
 
     When ``args`` is ``None`` (i.e. the filter is called without an
     argument) the function returns ``False`` and performs no slicing.

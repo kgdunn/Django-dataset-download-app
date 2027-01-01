@@ -1,11 +1,6 @@
 """
 :copyright: Copyright 2010, by Kevin Dunn
 :license: BSD, see LICENSE file for details.
-
-Future enhancements
--------------------
-Return better 404's
-
 """
 
 import csv
@@ -32,9 +27,10 @@ from .models import DataFile, Dataset, Hit, Tag
 
 log_file = logging.getLogger("datasetapp")
 
-# Public download URLs are restricted to a slug + 3-or-4-letter extension,
-# matching Dataset.slug (a SlugField) and DataFile.file_type (CSV / XLSX /
-# XML / MAT). Anything else returns 404 — earlier the view raised ValueError
+# Public download URLs, once lowercased, are restricted to a slug (letters,
+# digits and hyphens; not the underscores that a SlugField also allows) and a
+# 3-or-4-letter extension, matching Dataset.slug and DataFile.file_type (CSV /
+# XLSX / XML / MAT). Anything else returns 404 — earlier the view raised ValueError
 # on a missing/extra dot, which surfaced as a 500 and noise in the logs.
 _DOWNLOAD_FILENAME_RE = re.compile(r"^[a-z0-9-]+\.[a-z]{3,4}$")
 
@@ -139,9 +135,10 @@ def _annotate_with_downloads(queryset):
 
     ``distinct=True`` is required because callers may have already joined
     the M2M ``tags`` relation — ``display_by_tag`` always does, and
-    ``display_all`` does whenever a ``?q=`` search filter matches on
-    ``tags__name`` / ``tags__description``. Without ``distinct=True`` the
-    tag join would multiply the Hit count by the number of matching tags.
+    ``display_all`` does for every ``?q=`` search, as ``_search_filter``
+    always looks at ``tags__name`` and ``tags__description``. Without
+    ``distinct=True`` the tag join would multiply the Hit count by the
+    number of matching tags.
     """
     return queryset.annotate(
         num_downloads=Count("datafile__hit", distinct=True),
@@ -175,7 +172,8 @@ def display_by_tag(request, tag):
 
 def display_all(request):
     """
-    Displays all datasets in a table form, with brief summaries. An optional
+    Displays all datasets in a table form, with brief summaries, except the
+    hidden ones (``DatasetManager`` leaves those out everywhere). An optional
     ``?q=<terms>`` query string filters the list by substring across the
     dataset name, description, data source, author name, and tag name /
     description; whitespace splits the query into tokens that must all match.
@@ -197,18 +195,18 @@ def display_all(request):
 
 
 def _csv_preview(file_obj, max_rows=10, max_bytes=100 * 1024):
-    """Returns the header row plus the first ``max_rows`` data rows from a CSV ``DataFile``, or None
-    when there is nothing to preview.
+    """Returns the first ``max_rows + 1`` rows of a CSV ``DataFile``, or None when there is nothing
+    to preview. The template shows the first row as the header.
 
-    Returns ``None`` in exactly three cases: ``file_obj`` is ``None``, its
-    ``file_type`` is not ``CSV``, or opening/reading the file or CSV parsing
-    raises (logged as a warning). Decoding cannot raise because
-    ``bytes.decode("utf-8", errors="replace")`` substitutes U+FFFD for any
-    invalid byte instead of raising ``UnicodeDecodeError``. A file larger
-    than ``max_bytes`` is **not** rejected — the read is a single
-    ``fh.read(max_bytes)``, so an oversize file is silently truncated at
-    that boundary and the preview is built from the leading slice, which
-    may end mid-row.
+    An empty file gives ``[]``. Returns ``None`` in exactly three cases:
+    ``file_obj`` is ``None``, its ``file_type`` is not ``CSV``, or
+    opening/reading the file or CSV parsing raises (logged as a warning).
+    Decoding cannot raise because ``bytes.decode("utf-8", errors="replace")``
+    substitutes U+FFFD for any invalid byte instead of raising
+    ``UnicodeDecodeError``. A file larger than ``max_bytes`` is **not**
+    rejected — the read is a single ``fh.read(max_bytes)``, so an oversize file
+    is silently truncated at that boundary and the preview is built from the
+    leading slice, which may end mid-row.
 
     The CSV is parsed with the default ``csv.excel`` dialect — the previous
     ``csv.Sniffer().sniff(...)`` call was reachable from any visitor hitting
@@ -243,8 +241,8 @@ _SPARKLINE_WEEKS = 7 * 52  # roughly seven years; issue #104
 def _download_series(dataset, weeks=_SPARKLINE_WEEKS):
     """List of ``[yyyy-mm-dd, total_for_week]`` pairs for the last ``weeks`` weeks.
 
-    Each bucket is the total download count for that ISO week (anchored on
-    Monday); the series is zero-filled for weeks with no downloads. Weekly
+    Each bucket is the total download count for the week that starts on that
+    Monday; the series is zero-filled for weeks with no downloads. Weekly
     aggregation makes a multi-year window legible — a daily series over seven
     years is a single noisy band at the resolution of a sparkline.
     """
@@ -287,17 +285,17 @@ def about_dataset(request, dataset_name=None):
     Render the detail page for one dataset.
 
     ``dataset_name`` is the URL slug; it is lowercased and looked up
-    against ``Dataset.slug``. An unknown slug logs an error and redirects
-    to the homepage rather than 404 (legacy behaviour kept for any stale
-    inbound link). For a valid slug, the view collects the dataset's
-    ``DataFile`` rows, computes prev/next slugs from the homepage's
-    slug-sorted ordering, builds an in-page CSV preview (skipped when the
-    dataset is hidden), constructs the Python-quickstart download URL,
-    counts ``Hit`` rows for the first ``DataFile`` (``num_hits``) and
-    reads the earliest recorded download timestamp across every
-    ``DataFile`` of this dataset (``first_hit_at``), builds a canonical
-    absolute URL to this page for the Share button (``share_url``), and
-    serializes the seven-year weekly download series for the sparkline.
+    against ``Dataset.slug``. An unknown slug, or that of a hidden dataset,
+    logs an error and redirects to the homepage rather than 404 (legacy
+    behaviour kept for any stale inbound link). For a valid slug, the view
+    collects the dataset's ``DataFile`` rows, computes prev/next slugs from
+    the homepage's slug-sorted ordering, builds an in-page CSV preview and
+    the Python-quickstart download URL (both ``None`` without a CSV file),
+    counts ``Hit`` rows for the first ``DataFile`` (``num_hits``) and reads
+    the earliest recorded download timestamp across every ``DataFile`` of
+    this dataset (``first_hit_at``), builds a canonical absolute URL to
+    this page for the Share button (``share_url``), and serializes the
+    seven-year weekly download series for the sparkline.
 
     Returns a ``TemplateResponse`` rendering
     ``datasetapp/dataset_info.html``. The view itself does not write a
@@ -376,21 +374,22 @@ def download_dataset(request, file_name=None):
     Serve one dataset file and record the download.
 
     ``file_name`` is the trailing component of the public URL
-    (``/file/<name>.<ext>``); it is lowercased and matched against
-    ``_DOWNLOAD_FILENAME_RE`` (``^[a-z0-9-]+\\.[a-z]{3,4}$``) before any
-    DB lookup, so a stray dot, an upper-case letter, or a missing
-    extension returns 404 instead of crashing with a ``ValueError``. The
-    base name resolves to ``Dataset.slug``; the extension (folded through
+    (``/file/<name>.<ext>``); it is lowercased, so that upper-case
+    letters work too, and then matched against ``_DOWNLOAD_FILENAME_RE``
+    (``^[a-z0-9-]+\\.[a-z]{3,4}$``) before any DB lookup, so a stray dot,
+    an underscore or a missing extension returns 404 instead of crashing
+    with a ``ValueError``. The base name resolves to ``Dataset.slug``; the extension (folded through
     ``_DOWNLOAD_EXT_ALIASES`` so the legacy ``.xls`` still hits the now-
     ``XLSX`` row) selects the matching ``DataFile``. If either lookup
     fails the view returns a 404.
 
-    On success the view writes one ``Hit`` row pointing at the
-    ``DataFile`` (the download counter and sparkline are built from that
-    table) and returns a ``FileResponse`` streaming the bytes from
-    ``MEDIA_ROOT`` with ``Content-Disposition: attachment; filename=
-    <file_name>``. Hit-table write failures are logged but never break
-    the download (the bytes are what the visitor came for).
+    On success the view writes one ``Hit`` row pointing at the ``DataFile``
+    (the download counter and sparkline are built from that table), before
+    the visitor has received the file, and returns a ``FileResponse``
+    streaming the bytes from ``MEDIA_ROOT`` with ``Content-Disposition:
+    attachment; filename=<file_name>``. Hit-table write failures are
+    logged but never break the download (the bytes are what the visitor
+    came for).
 
     We arrive by: http://localhost/file/cheddar-cheese.csv
     Django streams the file body directly via ``FileResponse``. The earlier

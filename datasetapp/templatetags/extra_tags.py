@@ -121,7 +121,7 @@ def summarise(value, words=40):
     been removed, so Django's autoescaping is exactly what should happen to
     what is left.
 
-    :param value: the markup to summarise; ``None`` returns ``""``.
+    :param value: the markup to summarise; ``None`` or ``""`` returns ``""``.
     :param words: word budget before an ellipsis is appended.
     :type words: int or str
     :rtype: str
@@ -138,12 +138,14 @@ def summarise(value, words=40):
 @stringfilter
 def slice_string(value, args):
     """
-    Slices a string: returns characters in string, starting with ``start``
-    and ending *one character* before ``end`` (i.e. Python slice semantics,
-    ``value[start:end]``).
+    Slices a string, or takes one character from it.
 
-    When ``args`` is ``None`` (i.e. the filter is called without an
-    argument) the function returns ``False`` and performs no slicing.
+    With a colon in ``args``, returns ``value[start:end]``: from ``start`` up
+    to *one character* before ``end``. Without a colon, returns the single
+    character ``value[int(args)]``.
+
+    ``args=None`` returns ``False``. Only Python code can pass that: a
+    template that leaves out the argument raises ``TemplateSyntaxError``.
 
     Examples:
     {{ 'my_long_string' | slice_string:"2" }}   will return '_'

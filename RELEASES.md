@@ -1,5 +1,15 @@
 # Releases
 
+## v1.17.2
+
+gunicorn 27, and the docstring corrections of 11 open PRs in one change.
+
+- **`pyproject.toml`**, **`uv.lock`** - gunicorn 27.0.1 (was 25.3.0), the web
+  server. Versions 26 and 27 have security fixes and refuse malformed requests
+  more strictly. The site uses nothing that they removed.
+- **Docstrings and comments** in `datasetapp/` that no longer matched the code.
+  Nothing changes in how the site works.
+
 ## v1.17.1
 
 Security updates. The locked packages had 132 known vulnerabilities in 10

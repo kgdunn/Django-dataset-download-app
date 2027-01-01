@@ -1,5 +1,15 @@
 # Releases
 
+## v1.17.3
+
+A faster homepage and search, and a "not found" page for an unknown tag.
+
+- **`datasetapp/views.py`** - the homepage, the search and the tag pages count
+  the downloads in a subquery. They joined every `Hit` row to the datasets, and
+  sorted them, only to count them. The tags come in one query now instead of
+  two for each dataset. The pages show the same as before.
+- **`/tag/<slug>`** with a tag that does not exist gives a 404. It gave a 500.
+
 ## v1.17.2
 
 gunicorn 27, and the docstring corrections of 11 open PRs in one change.

@@ -236,6 +236,32 @@ def test_about_unknown_slug_redirects_home(client, db):
     assert response.url == reverse("datasetapp:dataset-home-page")
 
 
+def test_tag_view_lists_a_dataset_with_two_matching_tags_once(client, dataset):
+    dataset.tags.add(*(Tag.objects.create(name=n) for n in ("python", "python-data")))
+
+    response = client.get("/tag/python")
+
+    assert list(response.context["dataset_list"]) == [dataset]
+
+
+@pytest.mark.parametrize("address", ["/tag/nothing-here", "/tag/pyth"])
+def test_tag_view_unknown_tag_returns_404(client, db, address):
+    Tag.objects.create(name="python")
+
+    assert client.get(address).status_code == 404
+
+
+def test_home_page_queries_do_not_grow_with_the_datasets(
+    client, db, django_assert_num_queries
+):
+    for i in range(5):
+        row = Dataset.objects.create(name=f"Data {i}", slug=f"data-{i}")
+        row.tags.add(Tag.objects.create(name=f"tag-{i}"))
+
+    with django_assert_num_queries(2):  # the datasets, and all their tags
+        client.get("/")
+
+
 def test_tag_view_returns_200(client, dataset, tag):
     response = client.get(reverse("datasetapp:dataset-by-tag", args=[tag.name]))
     assert response.status_code == 200

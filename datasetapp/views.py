@@ -14,9 +14,10 @@ from functools import wraps
 
 # Django imports
 from django.core.cache import cache
-from django.db.models import Count, Q
-from django.db.models.functions import TruncWeek
+from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
+from django.db.models.functions import Coalesce, TruncWeek
 from django.http import FileResponse, HttpResponse, HttpResponseRedirect
+from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import reverse as django_reverse
 from django.utils import timezone
@@ -130,19 +131,24 @@ def healthz(request):
     return HttpResponse("ok\n", content_type="text/plain")
 
 
-def _annotate_with_downloads(queryset):
-    """Attach a ``num_downloads`` aggregate to each ``Dataset`` row.
+def _with_downloads_and_tags(queryset):
+    """What the table of datasets shows beside the ``Dataset`` fields: its tags,
+    and ``num_downloads``, the number of its ``Hit`` rows.
 
-    ``distinct=True`` is required because callers may have already joined
-    the M2M ``tags`` relation — ``display_by_tag`` always does, and
-    ``display_all`` does for every ``?q=`` search, as ``_search_filter``
-    always looks at ``tags__name`` and ``tags__description``. Without
-    ``distinct=True`` the tag join would multiply the Hit count by the
-    number of matching tags.
+    Counted in a subquery, per dataset. Joining the hits instead gave the
+    database every download to sort, once more for each tag when the caller had
+    joined the tags: that made the homepage and the search slow.
     """
-    return queryset.annotate(
-        num_downloads=Count("datafile__hit", distinct=True),
+    hits = (
+        Hit.objects.filter(dataset_hit__dataset=OuterRef("pk"))
+        .values("dataset_hit__dataset")
+        .annotate(n_hits=Count("*"))
+        .values("n_hits")
     )
+    tags = Prefetch("tags", queryset=Tag.objects.order_by("pk"))
+    return queryset.annotate(
+        num_downloads=Coalesce(Subquery(hits), 0)
+    ).prefetch_related(tags)
 
 
 def display_by_tag(request, tag):
@@ -151,20 +157,21 @@ def display_by_tag(request, tag):
 
     Uses ``tags__name__startswith=tag`` rather than exact matching, so the
     filter ``tag='python'`` also surfaces datasets tagged 'python-data',
-    'python-science', etc. The page header still resolves ``tag`` against
-    ``Tag.objects.get(name__exact=...)`` for its description, so an exact
-    Tag row with that name must exist.
+    'python-science', etc. The page header shows the description of the tag
+    with exactly this name; without such a tag the page is a 404.
     """
     log_file.debug("Tag view for tag=%s" % tag)
-    dataset_list = _annotate_with_downloads(
-        Dataset.objects.filter(tags__name__startswith=tag)
+    current_tag = get_object_or_404(Tag, name=tag)
+    # ``.distinct()``: a dataset with two matching tags is listed once.
+    dataset_list = _with_downloads_and_tags(
+        Dataset.objects.filter(tags__name__startswith=tag).distinct()
     )
 
     context = {
         "dataset_list": dataset_list,
         "show_home_page": True,
         "current_tag": tag,
-        "current_tag_description": Tag.objects.get(name__exact=tag).description,
+        "current_tag_description": current_tag.description,
     }
 
     return TemplateResponse(request, "datasetapp/all_datasets.html", context)
@@ -182,10 +189,9 @@ def display_all(request):
     qs = Dataset.objects.order_by("slug")
     if raw:
         # ``.distinct()`` collapses duplicate rows produced by the M2M tag
-        # join; it must be applied before ``_annotate_with_downloads`` so
-        # the ``Count(distinct=True)`` aggregate sees a deduped row set.
+        # join.
         qs = qs.filter(_search_filter(raw)).distinct()
-    dataset_list = _annotate_with_downloads(qs)[:]
+    dataset_list = _with_downloads_and_tags(qs)[:]
     context = {
         "dataset_list": dataset_list,
         "query": raw,
